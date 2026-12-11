@@ -31,10 +31,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "evals" / "cases"
 COPY = [".claude", "scripts", "workflow", "ROUTINE.md", "compliance-policy.md", "deploys", "runbooks"]
-ORCH_TOOLS = ("Read Write Edit Glob Grep Agent Task "
-              "Bash(python3:*) Bash(mkdir:*) Bash(date:*) Bash(cp:*) Bash(ls:*) Bash(cat:*) "
-              "Bash(rm -rf triage/latest) Bash(rm -rf triage/latest/*) Bash(RUN=*)")
-JUDGE_TOOLS = "Read Glob Grep"
+ORCH_TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "Agent", "Task",
+              "Bash(python3 *)", "Bash(mkdir *)", "Bash(date *)", "Bash(cp *)", "Bash(ls *)", "Bash(cat *)",
+              "Bash(rm -rf triage/latest)"]
+JUDGE_TOOLS = ["Read", "Glob", "Grep"]
 
 
 def build_workspace(ws: Path, suite: str) -> dict:
@@ -72,12 +72,14 @@ def build_workspace(ws: Path, suite: str) -> dict:
     return expected
 
 
-def run_claude(prompt: str, cwd: Path, tools: str, log: Path, model: str | None, timeout: int) -> str:
-    cmd = ["claude", "-p", prompt, "--permission-mode", "acceptEdits", "--allowedTools", *tools.split(" ")]
+def run_claude(prompt: str, cwd: Path, tools: list[str], log: Path, model: str | None, timeout: int) -> str:
+    # One --allowedTools=<comma list> argument (rules contain spaces and dashes);
+    # the prompt goes through stdin so nothing in it is parsed as a flag.
+    cmd = ["claude", "-p", "--permission-mode", "acceptEdits", "--allowedTools=" + ",".join(tools)]
     if model:
         cmd += ["--model", model]
     print(f"→ claude -p in {cwd} (log: {log})", flush=True)
-    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    proc = subprocess.run(cmd, cwd=cwd, input=prompt, capture_output=True, text=True, timeout=timeout)
     log.write_text(proc.stdout + "\n--- stderr ---\n" + proc.stderr)
     if proc.returncode != 0:
         print(f"claude exited with {proc.returncode}; see {log}", file=sys.stderr)
@@ -99,7 +101,7 @@ def extract_json(text: str):
         return None
 
 
-def grade(out: Path, judge: bool, timeout: int) -> int:
+def grade(out: Path, judge: bool, timeout: int, baseline: str | None = None) -> int:
     ws = out / "workspace"
     run = latest_run_dir(ws)
     if run is None:
@@ -123,9 +125,64 @@ def grade(out: Path, judge: bool, timeout: int) -> int:
         (out / "judge.json").write_text(json.dumps(verdicts, indent=2) if verdicts else text)
 
     write_report(out, rel_run, verdicts)
+    usage = subprocess.run([sys.executable, str(ROOT / "scripts" / "usage_report.py"), str(out)],
+                           capture_output=True, text=True)
+    with (out / "REPORT.md").open("a") as fh:
+        fh.write("\n## Inference cost\n\n" + (usage.stdout or usage.stderr) + "\n")
+    if baseline:
+        with (out / "REPORT.md").open("a") as fh:
+            fh.write("\n" + compare(Path(baseline).resolve(), out) + "\n")
     print(f"\nReport: {out / 'REPORT.md'}")
-    judge_ok = verdicts is None or all(c.get("pass") for c in verdicts.get("cases", []))
+    # A judge that crashed or did not return parsable cases is a failure, not a pass.
+    judge_ok = (not judge) or bool(verdicts and verdicts.get("cases") and all(c.get("pass") for c in verdicts["cases"]))
     return 0 if det.returncode == 0 and judge_ok else 1
+
+
+def summary_numbers(d: Path) -> dict:
+    u = json.loads((d / "usage.json").read_text()) if (d / "usage.json").exists() else {}
+    c = json.loads((d / "checks.json").read_text()) if (d / "checks.json").exists() else {}
+    j = None
+    if (d / "judge.json").exists():
+        try:
+            j = json.loads((d / "judge.json").read_text())
+        except json.JSONDecodeError:
+            j = None
+    cases = (j or {}).get("cases", [])
+    sysu = u.get("system", {})
+    out = {
+        "agents spawned": u.get("agents_spawned"),
+        "LLM turns": u.get("turns"),
+        "input tokens (uncached + cache write)": sysu.get("input", 0) + sysu.get("cache_write", 0),
+        "cache-read tokens": sysu.get("cache_read"),
+        "output tokens": sysu.get("output"),
+        "wall time (min)": round(u["wall_seconds"] / 60, 1) if u.get("wall_seconds") else None,
+        "parallelism": u.get("parallelism"),
+        "deterministic checks": f"{c.get('passed')}/{c.get('total')}" if c else None,
+        "cases fully correct": f"{c.get('cases_ok')}/{c.get('cases')}" if c else None,
+        "judge pass": f"{sum(1 for x in cases if x.get('pass'))}/{len(cases)}" if cases else "n/a",
+    }
+    for model, mu in sorted(u.get("by_model", {}).items()):
+        if model == "?":
+            continue
+        short = model.replace("claude-", "")
+        out[f"{short} in+write"] = mu.get("input", 0) + mu.get("cache_write", 0)
+        out[f"{short} cache-read"] = mu.get("cache_read", 0)
+        out[f"{short} output"] = mu.get("output", 0)
+    return out
+
+
+def compare(base: Path, new: Path) -> str:
+    a, b = summary_numbers(base), summary_numbers(new)
+    lines = [f"## Before / after (baseline `{base.name}` → `{new.name}`)", "",
+             "| Metric | Before | After | Δ |", "|---|---|---|---|"]
+    for k in list(dict.fromkeys([*a, *b])):
+        va, vb = a.get(k), b.get(k)
+        delta = ""
+        if isinstance(va, (int, float)) and isinstance(vb, (int, float)) and va:
+            delta = f"{(vb - va) / va * 100:+.0f}%"
+        fmt = lambda v: f"{v:,}".replace(",", " ") if isinstance(v, int) else ("—" if v is None else str(v))
+        lines.append(f"| {k} | {fmt(va)} | {fmt(vb)} | {delta} |")
+    return "\n".join(lines)
 
 
 def write_report(out: Path, rel_run: Path, verdicts) -> None:
@@ -171,10 +228,11 @@ def main() -> None:
     ap.add_argument("--grade-only", metavar="EVAL_DIR", help="re-grade an existing evals/runs/<ts> folder")
     ap.add_argument("--model", help="model for the orchestrator session (subagents keep their own)")
     ap.add_argument("--timeout", type=int, default=3600, help="seconds per claude call")
+    ap.add_argument("--baseline", help="evals/runs/<ts> of an earlier run: adds a before/after table to REPORT.md")
     args = ap.parse_args()
 
     if args.grade_only:
-        sys.exit(grade(Path(args.grade_only).resolve(), not args.no_judge, args.timeout))
+        sys.exit(grade(Path(args.grade_only).resolve(), not args.no_judge, args.timeout, args.baseline))
 
     out = ROOT / "evals" / "runs" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     expected = build_workspace(out / "workspace", args.suite)
@@ -183,7 +241,7 @@ def main() -> None:
 
     run_claude("Read ROUTINE.md and follow it exactly as the orchestrator. Arguments: --no-publish",
                out / "workspace", ORCH_TOOLS, out / "orchestrator.log", args.model, args.timeout)
-    sys.exit(grade(out, not args.no_judge, args.timeout))
+    sys.exit(grade(out, not args.no_judge, args.timeout, args.baseline))
 
 
 if __name__ == "__main__":

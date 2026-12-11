@@ -27,20 +27,30 @@ git add . && git commit -m "Seed synthetic enterprise data" && git push
 ## Ops agent workflow
 
 ```
-issues/*.json ─▶ router ─▶ build_context.py ─▶ specialist (parallel) ─▶ correlator ─▶ reviewer ─▶ responder
-                                                 payments | identity | edge | investigator | product-triager
-contracts/*.md ─▶ compliance-auditor (parallel) ─▶ compliance/REPORT.md
+pipeline init ─▶ router (1 batched call) ─▶ pipeline context ─▶ specialists (parallel) ─▶ pipeline precheck
+   ─▶ reviewer-fast | reviewer (tiered) ─▶ pipeline correlate ─▶ [correlator] ─▶ pipeline render ─▶ [responder] ─▶ pipeline finish
+contracts/*.md ─▶ compliance-auditor (parallel, same message as the router)
 ```
+
+Design for cheap, reliable inference:
+- **Deterministic work is Python** (`scripts/pipeline.py`): planning, context packs, prechecks, candidate correlation, comment/page rendering, summary. LLMs only classify, diagnose, review and draft free text.
+- **Context packs**: each specialist gets one ~700-token file with the ticket, every deploy with its signed offset and `can_be_cause`, and the matching runbook — no tool round-trips, no schema file to read.
+- **Agents write their own files** and answer the orchestrator in one line, so the orchestrator's context stays small and it never re-emits JSON.
+- **Model tiering**: Haiku routes (all tickets in one call), Sonnet diagnoses and does routine reviews, Opus reviews only P0/P1, borderline confidence, failed prechecks or tickets with embedded instructions.
+- **Skip what is not needed**: the correlator runs only when the pre-filter finds candidate groups; the responder only when a customer draft or a fix proposal is needed.
+- **Incremental**: `triage/state.json` stores a hash per ticket (+ deploy log) and per contract (+ policy); unchanged items are skipped on the next run (`--force` to redo all).
 
 | File | Role |
 |---|---|
 | `ROUTINE.md` | Orchestrator prompt: give it to a Routine, or run `/triage` in Claude Code |
-| `.claude/agents/*.md` | The subagents (router, 3 specialists, investigator, product-triager, correlator, reviewer, responder, compliance-auditor) |
-| `workflow/SCHEMA.md` | JSON contract each agent returns |
-| `scripts/build_context.py` | Deterministic context: deploy timeline (with `can_be_cause`), runbook match, related tickets |
+| `.claude/agents/*.md` | The subagents, each with its output contract inlined |
+| `scripts/pipeline.py` | Deterministic steps (see above) |
+| `scripts/build_context.py` | Deploy timeline (signed offsets, `near_start`, `can_be_cause`), runbook match, related tickets |
+| `workflow/SCHEMA.md` | Reference of every agent's contract and file flow |
 | `scripts/check_results.py` | Deterministic grader: routing, severity, abstention, cited sources exist, no invented facts, approvals |
-| `evals/` | Eval suite: `seed_expected.json` (the 5 seed tickets + 3 contracts), `cases/` (novel traps), `JUDGE.md` (LLM judge rubric) |
-| `scripts/run_evals.py` | Runs the whole workflow headless in a throwaway workspace, grades it, asks the judge, writes `evals/runs/<ts>/REPORT.md` |
+| `scripts/usage_report.py` | Tokens per agent and model, turns, wall time and parallelism, read from the session transcripts |
+| `evals/` | Eval suite: `seed_expected.json`, `cases/` (novel traps), `JUDGE.md` (LLM judge rubric) |
+| `scripts/run_evals.py` | Runs the workflow headless in a throwaway workspace, grades, judges, measures; `--baseline <run>` adds a before/after table |
 
 Run it:
 
@@ -59,6 +69,7 @@ As a Routine, the run is committed to a `triage/<run>` branch and opened as a **
 ```bash
 python3 scripts/run_evals.py                 # seed + novel cases, graded + judged
 python3 scripts/run_evals.py --suite novel --no-judge
+python3 scripts/run_evals.py --baseline evals/runs/<earlier-ts>   # before/after cost + quality table
 ```
 
 Novel cases in `evals/cases/` test what the seed data cannot:

@@ -1,8 +1,19 @@
-# Shared output contracts
+# Output contracts (reference)
 
-Every agent in the workflow returns **only** a JSON object (no prose around it) matching its contract below. The orchestrator validates and stores them under `triage/<run>/`.
+Each agent's own contract is **inlined in its `.claude/agents/*.md`** (no extra file read per call); this page is the human-readable reference. Agents write their JSON file themselves under `triage/<run>/` and reply to the orchestrator with one line.
 
-## Router → `route.json`
+| Agent | Reads | Writes |
+|---|---|---|
+| router (batched, Haiku) | `ctx/inbox.md` | `routes.json` → split into `<ID>.route.json` by `pipeline.py` |
+| specialists / investigator / product-triager | `ctx/<ID>.md` | `<ID>.diagnosis.json` |
+| `pipeline.py precheck` | diagnosis | `<ID>.precheck.json` (+ review tier) |
+| reviewer-fast (Sonnet) / reviewer (Opus) | precheck, pack, diagnosis | `<ID>.review.json` |
+| correlator (only if candidate groups) | `ctx/correlation.md` | `correlation.json` |
+| `pipeline.py render` | all JSON | `<ID>.md`, `<ID>.page.txt`, `ctx/responder.md` |
+| responder (only if worklist) | worklist | `<ID>.customer.md`, `<ID>.fix.md` |
+| compliance-auditor | policy + contract | `compliance/<stem>.json` |
+
+## Router → `routes.json` (array of these, one per ticket)
 
 ```json
 {

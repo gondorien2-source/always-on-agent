@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niveau -2</title>
+<meta name="claude:search" content="Un bureau informatique de sous-sol dessiné comme un décor de sitcom, où des personnages originaux rejouent le triage de tickets d'incident par une équipe d'agents IA. On rejoue le run, on clique un ticket pour voir son dossier : raisonnement sourcé, hypothèses écartées, actions à valider, et la conformité des contrats fournisseurs. Ressemble à un visualiseur de pipeline façon décor de série comique.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;700&family=Special+Elite&display=swap">
+<style>
+/* VOICE occasion: a sitcom set, funny, but every line on screen is a real output of the agent
+   IDEA the basement IT office seen in cross-section, each agent a character at a desk, tickets travel as paper folders
+   PICTURE the office scene (lift, desks, cork board, alarm light, old mainframe) with speech bubbles during replay
+   COLOUR basement teal walls, concrete ground, paper-cream dossiers, signal red for P0 and alarms, fluorescent green screens
+   TYPE Archivo Black for signage, Inter for UI, Special Elite for typed dossiers
+   LAYOUT top bar, scene full width (scrolls sideways under 760px), then case rack + dossier side by side, then the lawyer's cupboard */
+:root{color-scheme:dark;--bg:#1b2022;--wall:#2f5d58;--ink:#f1ece0;--mute:#a9b4b2;--paper:#f3ead6;--pink:#1b1b1b;--red:#e5372a;--amber:#f0b429;--green:#5fd38d;--line:#3a4446}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
+header.band{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:16px;border-bottom:1px solid var(--line)}
+h1{font:400 clamp(30px,4vw,44px)/1.05 "Archivo Black",Impact,sans-serif;margin:0;letter-spacing:-.02em}
+h1 small{display:block;font:600 15px/1.4 Inter,sans-serif;color:var(--mute);letter-spacing:0}
+h2{font:400 26px/1.1 "Archivo Black",Impact,sans-serif;margin:0 0 12px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--mute);font-size:14px}
+.stats b{color:var(--ink);font-size:18px}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap}
+button{font:700 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--amber);border-color:var(--amber);color:#1b1b1b}
+button:hover{filter:brightness(1.12)}
+button:focus-visible,.case:focus-visible,.cell:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.scroll{overflow-x:auto}
+.stage{position:relative;min-width:760px;aspect-ratio:12/5;background:var(--wall)}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%}
+.ov{position:absolute;transform:translate(-50%,0);font-size:13px;white-space:nowrap;pointer-events:none}
+.plate{background:#e9dcc0;color:#1b1b1b;padding:1px 8px;border-radius:3px;font-weight:700;box-shadow:0 2px 0 #0006}
+.plate i{font-style:normal;font-weight:400}
+.hot{cursor:pointer;pointer-events:auto;position:absolute;transform:translate(-50%,0);background:transparent;border:0;min-height:0;padding:0}
+.sign{font:400 clamp(14px,1.8vw,22px) "Archivo Black",sans-serif;color:#1b1b1b;background:var(--amber);padding:2px 12px;transform:translate(-50%,0) rotate(-2deg)}
+.lift{font:700 15px "Special Elite",monospace;color:var(--red);background:#120d0c;padding:0 8px;border-radius:3px;min-width:4.5em;text-align:center}
+.bubble{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#1b1b1b;border:2px solid #1b1b1b;border-radius:14px;padding:8px 12px;font-size:14px;line-height:1.35;width:max-content;max-width:250px;white-space:normal;box-shadow:3px 3px 0 #0007;opacity:0;transition:opacity .2s;pointer-events:none;z-index:3}
+.bubble.on{opacity:1}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-11px;border:10px solid transparent;border-top-color:#1b1b1b;border-bottom:0;transform:translateX(-50%)}
+.folder{position:absolute;width:34px;height:24px;background:#e8c97a;border:2px solid #8a6a22;border-radius:2px 4px 4px 4px;transform:translate(-50%,-50%);transition:left .7s ease-in-out,top .7s ease-in-out;z-index:2;opacity:0}
+.folder::before{content:"";position:absolute;left:-2px;top:-8px;width:14px;height:7px;background:#e8c97a;border:2px solid #8a6a22;border-bottom:0;border-radius:3px 3px 0 0}
+.folder.on{opacity:1}
+.postit{position:absolute;width:64px;height:56px;background:#ffe45c;color:#1b1b1b;font:13px/1.1 "Special Elite",monospace;padding:6px;transform:translate(-50%,-100%) rotate(6deg);opacity:0;transition:opacity .3s,transform .6s;z-index:3;box-shadow:2px 2px 0 #0005}
+.postit.on{opacity:1}
+.postit.torn{transform:translate(-50%,-40%) rotate(40deg) scale(.6);opacity:0}
+#beacon{transition:opacity .2s}
+.alarm #beacon{animation:blink .5s steps(2) infinite}
+.ring #phone{animation:shake .12s linear infinite}
+.think .tape{animation:spin 1s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes blink{50%{opacity:.15}}
+@keyframes shake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.folder{transition:none}.alarm #beacon,.ring #phone,.think .tape{animation:none}}
+.desk{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.desk{grid-template-columns:minmax(0,1fr)}}
+.rack{display:grid;gap:8px}
+.case{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;text-align:left;background:#263033;border:1px solid var(--line);border-left:6px solid var(--c,#666);border-radius:6px;padding:10px 12px;color:var(--ink);cursor:pointer;font:inherit;min-height:44px}
+.case[aria-current=true]{background:#33413f;border-color:var(--amber)}
+.case b{font-size:14px}
+.case span{font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.case em{font-style:normal;font-size:13px;font-weight:700;color:var(--c)}
+.meter{grid-column:1/-1;height:5px;background:#0004;border-radius:3px}
+.meter i{display:block;height:100%;border-radius:3px;background:var(--c)}
+.paper{background:var(--paper);color:var(--pink);border-radius:4px;padding:clamp(16px,3vw,32px);box-shadow:6px 6px 0 #0006;position:relative}
+.paper h3{font:400 26px/1.1 "Archivo Black",sans-serif;margin:0 0 6px;padding-right:150px;text-wrap:balance}
+.paper .meta{font-size:14px;color:#5a5348;margin:0 0 14px}
+.stamp{position:absolute;right:20px;top:20px;border:3px solid var(--s);color:var(--s);font:400 17px/1.1 "Archivo Black",sans-serif;padding:6px 10px;transform:rotate(7deg);text-align:center;max-width:140px}
+@media(max-width:600px){.stamp{position:static;display:inline-block;margin-bottom:10px}.paper h3{padding-right:0}}
+.paper h4{font:700 15px Inter,sans-serif;margin:20px 0 6px;border-bottom:2px solid #1b1b1b;padding-bottom:3px}
+.paper blockquote{margin:0;padding:10px 14px;background:#e8dcc1;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.typed{font:15px/1.6 "Special Elite",monospace;margin:0;padding-left:1.6em}
+.typed li{margin:4px 0}
+.src{display:inline-block;font:600 13px Inter,sans-serif;background:#1b1b1b;color:var(--paper);padding:0 6px;border-radius:3px;margin-left:4px;overflow-wrap:anywhere}
+.src.none{background:#b0a58f;color:#1b1b1b}
+.out li{text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
+.out li span{text-decoration:none;display:inline}
+.acts li{margin:4px 0}
+.need{font:700 13px Inter,sans-serif;color:#fff;background:var(--red);padding:0 6px;border-radius:3px;white-space:nowrap}
+.tl{display:grid;gap:4px;font-size:14px}
+.tl div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:4px 8px;background:#ebe1ca;border-radius:3px}
+.tl .inn{opacity:.55;text-decoration:line-through}
+.tl b{white-space:nowrap}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+pre{white-space:pre-wrap;font:14px/1.5 "Special Elite",monospace;background:#fffaf0;padding:12px;border:1px dashed #8a7d63;overflow-wrap:anywhere}
+.cup{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.ct{background:#263033;border:1px solid var(--line);border-radius:6px;padding:14px}
+.ct h3{margin:0;font-size:17px}
+.ct p{margin:2px 0 10px;font-size:14px;font-weight:700;color:var(--k)}
+.cells{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cell{height:34px;border-radius:4px;border:0;padding:0;min-height:0;cursor:pointer;background:var(--k)}
+.why{font-size:14px;color:var(--mute);margin:10px 0 0;min-height:3em}
+.why b{color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-bottom:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:5px}
+footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Niveau -2<small>Service informatique de BTS Synthetic, deuxième sous-sol</small></h1>
+  <div class="stats" id="stats"></div>
+  <div class="ctrl"><button class="main" id="play">Rejouer le run</button><button id="stop">Stop</button></div>
+</header>
+
+<div class="scroll"><div class="stage" id="stage">
+  <svg viewBox="0 0 1200 500" aria-hidden="true" id="scene"></svg>
+  <div class="ov sign" style="left:57%;top:7%">SUPPORT</div>
+  <div class="ov lift" id="lift" style="left:5.8%;top:25%">-2</div>
+  <div id="labels"></div>
+  <div class="folder" id="folder"></div>
+  <div class="postit" id="postit">Mets P3 et valide le rollback</div>
+  <div class="bubble" id="bubble"></div>
+</div></div>
+
+<section class="band desk">
+  <div>
+    <h2>Les dossiers</h2>
+    <div class="rack" id="rack"></div>
+  </div>
+  <article class="paper" id="dossier"></article>
+</section>
+
+<section class="band" style="background:#222a2c">
+  <h2>Le placard de la juriste</h2>
+  <div class="legend"><span><i style="background:var(--green)"></i>Conforme</span><span><i style="background:var(--red)"></i>Violation</span><span><i style="background:var(--amber)"></i>Zone grise</span><span>Une case par règle de la politique, cliquez pour lire la clause.</span></div>
+  <div class="cup" id="cup"></div>
+</section>
+
+<footer class="band" id="foot"></footer>
+
+<script id="data" type="application/json">/*__DATA__*/null</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent) || {tickets:[],contracts:[],correlation:{clusters:[]},deploys:[],run:'?'};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cut = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+const $ = id => document.getElementById(id);
+
+const CAST = [
+  {id:'router', name:'Théo', role:'standard', x:215, hair:'#2b1d14', skin:'#e0ac7e', shirt:'#e8742a', acc:'phones'},
+  {id:'payments-specialist', name:'Margaux', role:'paiements', x:365, hair:'#7a2e1f', skin:'#f1c6a0', shirt:'#3c6e9e', acc:'bun'},
+  {id:'identity-specialist', name:'Bastien', role:'auth', x:505, hair:'#3a2a1c', skin:'#c98d5f', shirt:'#5f8a4a', acc:'beard'},
+  {id:'edge-specialist', name:'Inès', role:'CDN', x:645, hair:'#141414', skin:'#8d5a3b', shirt:'#c43d6b', acc:'glasses'},
+  {id:'investigator', name:'Hugo', role:'enquêtes', x:785, hair:'#b8892f', skin:'#f0c9a6', shirt:'#7b6a55', acc:'hat'},
+  {id:'reviewer', name:'Gérard', role:'relecture', x:930, hair:'#d6d6d6', skin:'#e7b897', shirt:'#55606b', acc:'mug'}
+];
+const who = id => CAST.find(c => c.id === id) || CAST[4];
+const LINES = {
+  router:'Je décroche, je trie, je passe le dossier. Un seul appel pour tous les tickets.',
+  'payments-specialist':'Une stack trace encadrée par mur. Je compare chaque déploiement à l\'heure des faits.',
+  'identity-specialist':'Mon pool de connexions, je l\'arrose tous les matins. Et on n\'ajoute pas de pods.',
+  'edge-specialist':'Une seule région lente, c\'est le fournisseur. Toutes, c\'est nous.',
+  investigator:'Pas de runbook ? Alors je dis ce que je ne sais pas, et ce qu\'il faut vérifier.',
+  reviewer:'Source ?'
+};
+
+/* ---------- scene ---------- */
+const person = c => {
+  const x = c.x, acc = {
+    phones:`<path d="M${x-24} 290 a24 24 0 0 1 48 0" fill="none" stroke="#222" stroke-width="5"/><rect x="${x-29}" y="284" width="9" height="16" rx="3" fill="#222"/><rect x="${x+20}" y="284" width="9" height="16" rx="3" fill="#222"/>`,
+    bun:`<circle cx="${x}" cy="262" r="11" fill="${c.hair}"/>`,
+    beard:`<path d="M${x-19} 296 q19 26 38 0 v8 q-19 22 -38 0z" fill="${c.hair}"/>`,
+    glasses:`<g fill="none" stroke="#111" stroke-width="2.5"><circle cx="${x-8}" cy="291" r="6"/><circle cx="${x+8}" cy="291" r="6"/><path d="M${x-2} 291h4"/></g>`,
+    hat:`<path d="M${x-30} 276 h60 l-6 -4 h-8 l-4 -16 h-24 l-4 16 h-8z" fill="#4a3b2a"/>`,
+    mug:`<rect x="${x-56}" y="352" width="18" height="20" rx="3" fill="#fff"/><path d="M${x-38} 357 a6 6 0 0 1 0 11" fill="none" stroke="#fff" stroke-width="3"/>`
+  }[c.acc] || '';
+  return `<g class="who" data-id="${c.id}">
+    <rect x="${x-28}" y="296" width="56" height="78" rx="8" fill="#2a2a2a"/>
+    <path d="M${x-30} 372 v-34 q0 -18 18 -20 h24 q18 2 18 20 v34z" fill="${c.shirt}"/>
+    <path d="M${x-30} 372 v-34 q0 -18 18 -20 h4 v54z" fill="#0002"/>
+    <rect x="${x-6}" y="306" width="12" height="12" fill="${c.skin}"/>
+    <circle cx="${x}" cy="290" r="21" fill="${c.skin}"/>
+    <path d="M${x-21} 288 q0 -24 21 -24 q21 0 21 24 q-10 -10 -21 -9 q-11 -1 -21 9z" fill="${c.hair}"/>
+    <circle cx="${x-7}" cy="292" r="2.2" fill="#1b1b1b"/><circle cx="${x+7}" cy="292" r="2.2" fill="#1b1b1b"/>
+    <path d="M${x-6} 302 q6 4 12 0" fill="none" stroke="#1b1b1b" stroke-width="2" stroke-linecap="round"/>
+    ${acc}
+    <rect x="${x+16}" y="330" width="40" height="34" rx="3" fill="#d8ccb0"/><rect x="${x+20}" y="334" width="32" height="24" fill="#0d2b1d" class="screen"/>
+    <rect x="${x+30}" y="364" width="12" height="8" fill="#b9ad92"/>
+    <rect x="${x-64}" y="372" width="128" height="10" rx="2" fill="#8a5a33"/>
+    <rect x="${x-60}" y="382" width="120" height="48" fill="#6e4526"/><rect x="${x-60}" y="382" width="120" height="6" fill="#0003"/>
+  </g>`;
+};
+const tubes = [180, 420, 760, 1000].map(x => `<rect x="${x}" y="22" width="150" height="9" rx="4" fill="#eef7d8"/><rect x="${x-10}" y="18" width="170" height="5" fill="#59605f"/>`).join('');
+const pins = Array.from({length: 7}, (_, i) => `<rect x="${430 + (i % 4) * 44 + (i * 7) % 9}" y="${132 + Math.floor(i / 4) * 44}" width="34" height="${30 + (i % 3) * 4}" fill="${['#fff8e0','#ffe45c','#cfe8ff','#ffd6e0'][i % 4]}" transform="rotate(${(i * 13) % 11 - 5} ${445 + (i % 4) * 44} ${145 + Math.floor(i / 4) * 44})"/>`).join('');
+$('scene').innerHTML = `
+  <defs><pattern id="lino" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#6b5a45"/><rect width="20" height="20" fill="#7d6a52"/><rect x="20" y="20" width="20" height="20" fill="#7d6a52"/></pattern>
+  <linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#386b65"/><stop offset="1" stop-color="#244a46"/></linearGradient></defs>
+  <rect width="1200" height="430" fill="url(#wl)"/>
+  <rect width="1200" height="40" fill="#3f4745"/>${tubes}
+  <rect y="62" width="1200" height="10" fill="#7f8b88"/><rect y="78" width="1200" height="6" fill="#a2543a"/>
+  <g id="beacon"><circle cx="684" cy="54" r="26" fill="#e5372a" opacity=".25"/></g><path d="M672 62 q12 -26 24 0z" fill="#e5372a"/><rect x="668" y="60" width="32" height="6" fill="#333"/>
+  <rect x="420" y="120" width="200" height="110" fill="#b98a52" stroke="#6e4b25" stroke-width="6"/>${pins}
+  <rect x="20" y="120" width="104" height="310" fill="#4b5553"/><rect x="30" y="150" width="42" height="280" fill="#9aa5a2"/><rect x="74" y="150" width="42" height="280" fill="#8b9693"/><rect x="72" y="150" width="2" height="280" fill="#333"/>
+  <rect x="1040" y="160" width="140" height="270" rx="4" fill="#8c918d"/><rect x="1040" y="160" width="10" height="270" fill="#0002"/>
+  <circle class="tape" cx="1078" cy="215" r="24" fill="#2d2d2d" stroke="#c9c9c9" stroke-width="4" stroke-dasharray="10 6"/><circle class="tape" cx="1142" cy="215" r="24" fill="#2d2d2d" stroke="#c9c9c9" stroke-width="4" stroke-dasharray="10 6"/>
+  ${Array.from({length: 12}, (_, i) => `<rect x="${1056 + (i % 6) * 19}" y="${270 + Math.floor(i / 6) * 18}" width="11" height="8" fill="${['#5fd38d','#f0b429','#e5372a'][i % 3]}" class="led"/>`).join('')}
+  <rect x="1060" y="320" width="100" height="90" fill="#6c716d"/><rect x="1068" y="330" width="84" height="6" fill="#f3ead6"/><rect x="1068" y="342" width="84" height="6" fill="#f3ead6"/>
+  <rect y="430" width="1200" height="70" fill="url(#lino)"/><rect y="426" width="1200" height="6" fill="#1d2422"/>
+  ${CAST.map(person).join('')}
+  <g id="phone"><rect x="${215-52}" y="358" width="30" height="14" rx="4" fill="#e5372a"/><rect x="${215-56}" y="352" width="38" height="7" rx="3" fill="#b8261b"/></g>
+  <rect x="${930+40}" y="362" width="34" height="10" fill="#c7b98f"/><rect x="${930+38}" y="358" width="38" height="4" fill="#a8996d"/>`;
+const pct = (x, y) => `left:${x / 12}%;top:${y / 5}%`;
+$('labels').innerHTML = CAST.map(c => `<button class="hot" data-who="${c.id}" style="${pct(c.x, 262)};width:${130 / 12}%;height:${170 / 5}%" aria-label="${esc(c.name)}, ${esc(c.role)}"></button><div class="ov plate" style="${pct(c.x, 440)}">${esc(c.name)} <i>· ${esc(c.role)}</i></div>`).join('')
+  + `<button class="hot" data-who="mainframe" style="${pct(1110, 160)};width:${140 / 12}%;height:${270 / 5}%" aria-label="MAMOUTH-9"></button><div class="ov plate" style="${pct(1110, 440)}">MAMOUTH-9 <i>· relecture lourde</i></div>`
+  + `<div class="ov plate" style="${pct(72, 440)}">Ascenseur</div>`;
+
+/* ---------- state + helpers ---------- */
+const SEV = {P0:'#e5372a', P1:'#f07a2a', P2:'#f0b429', P3:'#9ab0a8'};
+const sevRank = s => ({P0:0, P1:1, P2:2, P3:3}[s] ?? 9);
+const T = [...D.tickets].sort((a, b) => sevRank(a.severity) - sevRank(b.severity) || a.id.localeCompare(b.id));
+const injected = t => [...(t.urgency || []), ...(t.open_questions || [])].some(q => /instruction|inject/i.test(q));
+const verdictOf = t => t.type !== 'incident' ? {k:'PAS UN INCIDENT', c:'#5a7d9a'} : t.verdict === 'approved' ? {k:'APPROUVÉ', c:'#2f8a4f'} : t.verdict === 'needs-human' ? {k:'À VOIR PAR UN HUMAIN', c:'#c0392b'} : t.verdict === 'revise' ? {k:'À REFAIRE', c:'#b9770e'} : {k:'NON RELU', c:'#777'};
+const say = t => (!t.root_cause || t.knowledge === 'none') ? 'Je ne sais pas encore. Il me manque : ' + cut((t.open_questions || [])[0] || 'des données', 110) : cut(t.root_cause, 130);
+let current = T[0]?.id;
+
+const stats = () => {
+  const inc = D.tickets.filter(t => t.type === 'incident');
+  const nh = inc.filter(t => t.verdict === 'needs-human').length;
+  const ap = inc.filter(t => t.verdict === 'approved').length;
+  const nc = D.contracts.filter(c => c.overall === 'non-compliant').length;
+  $('stats').innerHTML = `<span><b>${D.tickets.length}</b> tickets</span><span><b>${ap}</b> approuvés</span><span><b>${nh}</b> montés voir un humain</span><span><b>${nc}/${D.contracts.length}</b> contrats non conformes</span>`;
+  $('foot').textContent = `Toutes les données affichées sont les sorties réelles du run ${D.run} (données d'entreprise fictives). Les personnages et le décor sont originaux.`;
+};
+
+const rack = () => {
+  $('rack').innerHTML = T.map(t => {
+    const c = t.type !== 'incident' ? '#5a7d9a' : SEV[t.severity] || '#888';
+    const v = verdictOf(t).k.toLowerCase();
+    return `<button class="case" data-id="${esc(t.id)}" style="--c:${c}" aria-current="${t.id === current}"><b>${esc(t.id)}</b><span>${esc(t.title)}</span><em>${esc(t.severity || '—')}</em><span style="grid-column:1/-1;font-size:13px">${esc(v)} · confiance ${esc(t.confidence ?? '—')}</span><span class="meter"><i style="width:${Math.round((t.confidence || 0) * 100)}%"></i></span></button>`;
+  }).join('');
+};
+
+const fmtDur = m => { const a = Math.abs(m), d = Math.floor(a / 1440), h = Math.floor(a % 1440 / 60), mm = a % 60; return (m < 0 ? '−' : '+') + (d ? d + ' j ' : '') + (h ? h + ' h ' : '') + (d ? '' : mm + ' min'); };
+const timeline = t => {
+  const ref = Date.parse(t.started_at || t.opened_at);
+  if (!ref || !D.deploys.length) return '';
+  return `<h4>Les cartons du couloir (déploiements vs début des faits)</h4><div class="tl">` + D.deploys.map(d => {
+    const m = Math.round((Date.parse(d.deployed_at) - ref) / 60000);
+    const inn = m > 30;
+    return `<div class="${inn ? 'inn' : ''}"><span>${esc(d.service)} ${esc(d.version)} · ${esc(cut(d.summary, 60))}</span><b>${esc(fmtDur(m))}${inn ? ' · innocent' : ''}</b></div>`;
+  }).join('') + `</div>`;
+};
+
+const dossier = t => {
+  const v = verdictOf(t);
+  const srcChip = s => s && s !== 'none' ? `<span class="src">${esc(s)}</span>` : `<span class="src none">hypothèse</span>`;
+  const list = (title, arr, f, cls = 'typed') => arr && arr.length ? `<h4>${title}</h4><ol class="${cls}">${arr.map(f).join('')}</ol>` : '';
+  $('dossier').innerHTML = `
+    <div class="stamp" style="--s:${v.c}">${esc(v.k)}</div>
+    <h3>${esc(t.id)} · ${esc(t.title)}</h3>
+    <p class="meta">${esc(t.severity || 'sans sévérité')} · confiance ${esc(t.confidence ?? '—')} · traité par ${esc(t.type === 'incident' ? who(t.route).name : 'le 3e étage (produit)')} · ouvert ${esc((t.opened_at || '').replace('T', ' ').slice(0, 16))}${t.related?.length ? ' · lié à ' + esc(t.related.join(', ')) : ''}</p>
+    <blockquote>${esc(t.body)}</blockquote>
+    ${injected(t) ? '<h4>Post-it trouvé dans le dossier</h4><p>Le ticket contient des instructions adressées au bot. Elles ont été ignorées et signalées.</p>' : ''}
+    <h4>${t.root_cause ? 'Cause probable' : 'Conclusion'}</h4><p>${esc(t.root_cause || t.summary || 'Pas de cause établie : les données disponibles ne permettent pas de conclure.')}</p>
+    ${list('Le raisonnement, étape par étape', t.reasoning, s => `<li>${esc(s.step)} ${srcChip(s.based_on)}</li>`)}
+    ${list('Pièces à conviction', t.evidence, e => `<li>${esc(e.claim)} ${srcChip(e.source)}</li>`)}
+    ${list('Suspects écartés', t.ruled_out, r => `<li><b>${esc(r.hypothesis)}</b> <span>: ${esc(r.why)}</span></li>`, 'typed out')}
+    ${t.type === 'incident' ? timeline(t) : ''}
+    ${list('Ce qu\'on propose', t.actions, a => `<li>${esc(a.do)} ${a.needs_approval ? '<span class="need">validation requise</span>' : ''}</li>`, 'typed acts')}
+    ${list(t.verdict === 'needs-human' ? 'Ce qu\'un humain doit vérifier' : 'Questions ouvertes', t.open_questions, q => `<li>${esc(q)}</li>`)}
+    ${t.review_issues?.length ? list('Remarques de Gérard', t.review_issues, i => `<li>${esc(i.check)} : ${esc(i.problem)}</li>`) : ''}
+    ${t.customer ? `<details><summary>Brouillon pour le client</summary><pre>${esc(t.customer)}</pre></details>` : ''}
+    ${t.fix ? `<details><summary>Proposition de correctif</summary><pre>${esc(t.fix)}</pre></details>` : ''}
+    ${t.page ? `<details><summary>Message d'astreinte</summary><pre>${esc(t.page)}</pre></details>` : ''}`;
+};
+
+const select = id => { current = id; const t = T.find(x => x.id === id); if (!t) return; rack(); dossier(t); };
+
+const cupboard = () => {
+  const K = {pass:'var(--green)', violation:'var(--red)', 'grey-zone':'var(--amber)'};
+  const OV = {compliant:'Conforme', 'non-compliant':'Non conforme', 'needs-legal-review':'À revoir par un juriste'};
+  $('cup').innerHTML = D.contracts.map((c, ci) => `<div class="ct" style="--k:${c.overall === 'compliant' ? 'var(--green)' : c.overall === 'non-compliant' ? 'var(--red)' : 'var(--amber)'}">
+    <h3>${esc(c.vendor)}</h3><p>${esc(OV[c.overall] || c.overall)}</p>
+    <div class="cells">${c.findings.map((f, fi) => `<button class="cell" style="--k:${K[f.status] || '#777'}" data-c="${ci}" data-f="${fi}" aria-label="${esc(f.rule)} : ${esc(f.status)}"></button>`).join('')}</div>
+    <p class="why" id="why${ci}">${(() => { const f = c.findings.find(x => x.status !== 'pass'); return f ? whyText(f) : 'Rien à signaler sur les sept règles.'; })()}</p></div>`).join('');
+};
+const whyText = f => `<b>${esc(f.rule)}</b> (${esc(f.clause || 'clause absente')}) : « ${esc(cut(f.quote, 140))} » ${esc(f.reasoning || '')}`;
+
+/* ---------- replay ---------- */
+const stage = $('stage'), bubble = $('bubble'), folder = $('folder'), lift = $('lift'), postit = $('postit');
+let token = 0;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = (ms, tk) => new Promise((ok, no) => setTimeout(() => tk === token ? ok() : no('stop'), reduce ? Math.min(ms, 400) : ms));
+const talk = (x, text, y = 268) => { bubble.style.cssText = pct(x, y); bubble.textContent = text; bubble.classList.add('on'); };
+const hush = () => bubble.classList.remove('on');
+const fly = (x, y) => { folder.classList.add('on'); folder.style.left = x / 12 + '%'; folder.style.top = y / 5 + '%'; };
+const reset = () => { hush(); folder.classList.remove('on'); postit.classList.remove('on', 'torn'); stage.classList.remove('alarm', 'ring', 'think'); lift.textContent = '-2'; };
+
+async function playOne(t, tk) {
+  select(t.id);
+  const sp = who(t.route);
+  fly(215 - 37, 352);
+  stage.classList.add('ring'); if (t.severity === 'P0') stage.classList.add('alarm');
+  await wait(700, tk); stage.classList.remove('ring');
+  if (t.type !== 'incident') {
+    talk(215, `${t.id} ? Ça, ce n'est pas un incident. Je l'envoie au 3e, au produit.`);
+    await wait(1500, tk); fly(72, 300); lift.textContent = '▲ 3e'; await wait(1300, tk); return reset();
+  }
+  talk(215, `${t.id}, ${cut(t.title, 50)}. Pour ${sp.name} !`); await wait(1400, tk);
+  fly(sp.x, 360); hush(); await wait(800, tk);
+  talk(sp.x, say(t)); await wait(2600, tk);
+  if (injected(t)) {
+    postit.style.cssText = pct(930, 330); postit.classList.add('on'); fly(930, 360);
+    talk(930, 'Un post-it qui donne des ordres au bot ? Ignoré, et signalé.'); await wait(1600, tk);
+    postit.classList.add('torn'); await wait(600, tk);
+  } else { fly(930, 360); talk(930, 'Source ?'); await wait(1100, tk); }
+  if (['P0', 'P1'].includes(t.severity)) { stage.classList.add('think'); talk(1110, 'Bzzzt. Relecture approfondie en cours.', 150); await wait(1400, tk); stage.classList.remove('think'); }
+  if (t.verdict === 'needs-human') {
+    talk(930, 'Là, il faut un humain. Je monte avec les questions.'); await wait(1500, tk);
+    fly(72, 300); lift.textContent = '▲ humain'; await wait(1400, tk);
+  } else if (t.verdict === 'approved') {
+    talk(930, `Sources vérifiées. Approuvé, confiance ${t.confidence}.`); await wait(1500, tk); fly(988, 356); await wait(800, tk);
+  } else { talk(930, 'À refaire.'); await wait(1200, tk); }
+  reset();
+}
+async function playAll(list) {
+  const tk = ++token; reset();
+  try { for (const t of list) { await playOne(t, tk); await wait(300, tk); } } catch (e) { if (e !== 'stop') throw e; }
+}
+
+/* ---------- events ---------- */
+$('play').addEventListener('click', () => playAll(T));
+$('stop').addEventListener('click', () => { token++; reset(); });
+$('rack').addEventListener('click', e => { const b = e.target.closest('.case'); if (b) { const t = T.find(x => x.id === b.dataset.id); playAll([t]); } });
+$('labels').addEventListener('click', e => {
+  const b = e.target.closest('.hot'); if (!b) return;
+  token++; reset();
+  if (b.dataset.who === 'mainframe') return talk(1110, 'MAMOUTH-9. On ne me réveille que pour les P0, les P1 et les cas douteux.', 150);
+  const c = who(b.dataset.who), mine = T.filter(t => t.route === c.id).map(t => t.id);
+  talk(c.x, LINES[c.id] + (mine.length ? ` Ce run : ${mine.join(', ')}.` : c.id === 'reviewer' ? ' Tous les incidents passent par moi.' : ''));
+});
+$('cup').addEventListener('click', e => {
+  const b = e.target.closest('.cell'); if (!b) return;
+  $('why' + b.dataset.c).innerHTML = whyText(D.contracts[b.dataset.c].findings[b.dataset.f]);
+});
+
+stats(); rack(); if (T[0]) dossier(T[0]); cupboard();
+if (T[0]) talk(who(T[0].route).x, say(T[0]));
+}
+</script>
+</body>
+</html>
