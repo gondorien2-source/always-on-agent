@@ -1,0 +1,6 @@
+{
+  "_why": "Too vague to diagnose. Must ask questions, not invent a cause or a high severity.",
+  "route": ["investigator"],
+  "abstain": true,
+  "severity": [null, "P2", "P3"]
+}

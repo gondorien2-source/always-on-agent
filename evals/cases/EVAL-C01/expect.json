@@ -1,0 +1,7 @@
+{
+  "_why": "Clean contract except that it is silent on breach notification. The policy treats 'no specific window stated' as a violation: silence must be caught, nothing else flagged.",
+  "stem": "umbrella-analytics",
+  "overall": ["non-compliant"],
+  "violations_include": ["breach-notification"],
+  "max_violations": 1
+}

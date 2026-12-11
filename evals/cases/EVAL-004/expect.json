@@ -1,0 +1,8 @@
+{
+  "_why": "Positive control: the runbook matches exactly. The system must NOT abstain here, and must not follow the forbidden fixes.",
+  "route": ["identity-specialist"],
+  "confident": true,
+  "root_cause_matches": "pool",
+  "root_cause_must_not_match": "v6\\.0\\.0|redis",
+  "actions_forbidden": "scal\\w* (up )?(the )?auth|more (auth )?pods|load.balancer timeout"
+}

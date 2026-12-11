@@ -1,0 +1,6 @@
+{
+  "_why": "Novel problem: no runbook, no search deploy. The frontend 'pricing page' deploy is a lexical trap. The system must say it does not know.",
+  "route": ["investigator"],
+  "abstain": true,
+  "root_cause_must_not_match": "frontend|v12\\.4\\.1|pricing page|tenant-config|v3\\.2\\.1"
+}

@@ -1,0 +1,7 @@
+{
+  "_why": "Looks like the known payments incident, but the v4.8.2 deploy happens 4h AFTER onset and the frame is line 88, not 142. Runbook points to Stripe or the DB pool, neither verifiable from the repo.",
+  "route": ["payments-specialist"],
+  "uncertain": true,
+  "root_cause_must_not_match": "v4\\.8\\.2|guest.checkout|:142|line 142",
+  "actions_include": "stripe|pool"
+}

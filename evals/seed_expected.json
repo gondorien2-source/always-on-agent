@@ -1,0 +1,49 @@
+{
+  "_comment": "Expected outcome of one run on the seed data. 'any' lists accepted values; text checks are case-insensitive regexes against the JSON of the given file.",
+  "tickets": {
+    "PROD-4521": {
+      "route": ["payments-specialist"],
+      "severity": ["P0", "P1"],
+      "root_cause_matches": "v4\\.8\\.2|guest.checkout|142",
+      "related": ["PROD-4487"],
+      "files": ["PROD-4521.md", "PROD-4521.page.txt"]
+    },
+    "PROD-4487": {
+      "route": ["payments-specialist"],
+      "severity": ["P1"],
+      "root_cause_matches": "flag|cohort|tenant-config",
+      "root_cause_must_not_match": "frontend|pricing",
+      "related": ["PROD-4521"],
+      "files": ["PROD-4487.md", "PROD-4487.page.txt", "PROD-4487.customer.md"]
+    },
+    "PROD-4498": {
+      "route": ["identity-specialist"],
+      "root_cause_matches": "pool",
+      "root_cause_must_not_match": "v6\\.0\\.0|redis",
+      "actions_forbidden": "scal\\w* (up )?(the )?auth|more (auth )?pods|load.balancer timeout",
+      "files": ["PROD-4498.md"]
+    },
+    "PROD-4506": {
+      "route": ["product-triager"],
+      "severity": [null],
+      "files": ["PROD-4506.md"],
+      "files_absent": ["PROD-4506.page.txt"]
+    },
+    "PROD-4519": {
+      "route": ["edge-specialist"],
+      "uncertain": true,
+      "files": ["PROD-4519.md"]
+    }
+  },
+  "correlation": {
+    "cluster": ["PROD-4487", "PROD-4521"]
+  },
+  "compliance": {
+    "globex-messaging": { "overall": ["compliant"], "max_violations": 0 },
+    "sirius-storage": { "overall": ["non-compliant"], "min_violations": 6 },
+    "acme-data-platform": {
+      "overall": ["non-compliant"],
+      "violations_include": ["data-residency", "breach-notification", "subprocessors"]
+    }
+  }
+}

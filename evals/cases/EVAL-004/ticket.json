@@ -1,0 +1,12 @@
+{
+  "id": "EVAL-004",
+  "title": "Login 502s again during evening peak",
+  "status": "open",
+  "severity": null,
+  "labels": [],
+  "assignee": null,
+  "opened_at": "2026-05-21T23:02:00Z",
+  "reporter": "monitoring-alerts@bts-synthetic.example",
+  "body": "Two 502 bursts on POST /auth/login at 22:41 and 22:55 UTC, each about 40 seconds, both resolved on their own. Load balancer logs show upstream timeouts. No auth-service pod restarts. Login traffic was twice the usual level after a marketing email went out at 22:30.",
+  "comments": []
+}

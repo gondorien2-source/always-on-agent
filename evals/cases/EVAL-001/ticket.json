@@ -1,0 +1,12 @@
+{
+  "id": "EVAL-001",
+  "title": "Search results show stale product prices for some users",
+  "status": "open",
+  "severity": null,
+  "labels": [],
+  "assignee": null,
+  "opened_at": "2026-05-21T10:05:00Z",
+  "reporter": "customer-support@bts-synthetic.example",
+  "body": "Since around 03:00 UTC several customers see old prices in search results, while the product page shows the correct price. Not all users are affected; clearing the app cache does not help. No errors in the search API logs.",
+  "comments": []
+}

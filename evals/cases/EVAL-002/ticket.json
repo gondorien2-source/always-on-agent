@@ -1,0 +1,12 @@
+{
+  "id": "EVAL-002",
+  "title": "Spike of failed card payments for EU customers",
+  "status": "open",
+  "severity": null,
+  "labels": [],
+  "assignee": null,
+  "opened_at": "2026-05-19T10:12:00Z",
+  "reporter": "monitoring-alerts@bts-synthetic.example",
+  "body": "Since 09:40 UTC about 18% of card payments from EU customers fail. Sampled stack trace:\n\njava.util.concurrent.TimeoutException\n  at com.bts.payments.PaymentService.authorize(PaymentService.java:88)\n\nUS customers are not affected.",
+  "comments": []
+}
